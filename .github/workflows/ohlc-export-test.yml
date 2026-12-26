@@ -1,0 +1,18 @@
+name: OHLC export regression
+on:
+  push:
+    paths:
+      - scripts/build_ohlc.py
+      - scripts/test_build_ohlc.py
+      - .github/workflows/ohlc-export-test.yml
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest discover -s scripts -p test_build_ohlc.py -v
