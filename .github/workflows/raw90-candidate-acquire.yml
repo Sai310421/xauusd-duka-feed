@@ -1,0 +1,52 @@
+name: Raw90 Direct Candidate Acquisition (NOT CERTIFIED)
+on:
+  push:
+    branches: ['fix/raw90-hour-integrity-20261227']
+    paths: ['.github/workflows/raw90-candidate-acquire.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: [0, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/cache/restore@v4
+        with:
+          path: raw/hourly
+          key: raw90-direct-candidate-${{ matrix.shard }}-${{ github.run_id }}
+          restore-keys: raw90-direct-candidate-${{ matrix.shard }}-
+      - name: Restore verified probe hours
+        uses: actions/download-artifact@v4
+        with:
+          name: raw90-source-probe-52070908647
+          run-id: 52070908647
+          github-token: ${{ github.token }}
+          path: probe
+      - name: Acquire/checkpoint candidate part
+        run: |
+          mkdir -p raw/hourly
+          cp -an probe/hourly/. raw/hourly/
+          python scripts/raw90_candidate_run.py --root raw --calendar calendars/raw90_candidate_${{ matrix.shard }}.json
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: raw/hourly
+          key: raw90-direct-candidate-${{ matrix.shard }}-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raw90-candidate-${{ matrix.shard }}-${{ github.run_id }}
+          path: |
+            raw/hourly
+            raw/repair_progress.json
+            raw/raw90_hour_receipt.json
+          retention-days: 30

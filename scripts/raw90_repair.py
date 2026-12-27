@@ -81,6 +81,7 @@ def build_day(root,day,hours,*,retries=3,fetcher=fetch,audit_only=False):
     for hour in sorted(hours):
         try:receipts[str(hour)]=acquire_hour(root,day,hour,retries=retries,fetcher=fetcher,audit_only=audit_only)
         except RuntimeError as exc:errors[str(hour)]=str(exc)
+        print(f'RAW_HOUR_HEARTBEAT day={day} hour={hour:02d} status={"VERIFIED" if str(hour) in receipts else "FAILED"} verified_hours={len(receipts)}/{len(hours)} ticks={receipts.get(str(hour),{}).get("ticks",0)}',flush=True)
     if errors:
         quarantine()
         return {'day':day,'status':'INCOMPLETE','errors':errors,'verified_hours':receipts}
@@ -117,13 +118,14 @@ def run(root,calendar,pin,workers=4,retries=3,audit_only=False):
             print(f'RAW_REPAIR_HEARTBEAT days={len(result)}/{len(futures)} day={day} status={r["status"]} cumulative_ticks={total}',flush=True)
             atomic(root/'repair_progress.json',json.dumps({'calendar_sha256':pin,'days':result},indent=2).encode())
     incomplete=[d for d,r in result.items() if r['status']=='INCOMPLETE']
-    report={'schema':'duka-hour-repair/1','calendar_sha256':pin,'source_reference':calendar['source_reference'],'status':'BLOCKED' if incomplete else 'RAW_HOURS_COMPLETE_PENDING_INDEPENDENT_CERTIFICATION','observed_trading_days':sum(r['status']=='RAW_HOURS_COMPLETE' for r in result.values()),'total_ticks':total,'incomplete_days':sorted(incomplete),'days':result}
+    candidate=calendar.get('status')=='RETRIEVAL_CANDIDATE_NOT_CERTIFIED'
+    report={'schema':'duka-hour-repair/1','calendar_sha256':pin,'source_reference':calendar['source_reference'],'status':('CANDIDATE_INCOMPLETE' if incomplete else 'CANDIDATE_ACQUIRED_NOT_CERTIFIED') if candidate else ('BLOCKED' if incomplete else 'RAW_HOURS_COMPLETE_PENDING_INDEPENDENT_CERTIFICATION'),'observed_trading_days':sum(r['status']=='RAW_HOURS_COMPLETE' for r in result.values()),'total_ticks':total,'incomplete_days':sorted(incomplete),'days':result}
     atomic(root/'raw90_hour_receipt.json',json.dumps(report,indent=2,sort_keys=True).encode());return report
 
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--root',required=True);ap.add_argument('--calendar',required=True);ap.add_argument('--calendar-sha256',required=True);ap.add_argument('--workers',type=int,default=4);ap.add_argument('--retries',type=int,default=3);ap.add_argument('--audit-only',action='store_true');a=ap.parse_args()
     calendar=load_calendar(a.calendar,a.calendar_sha256);report=run(a.root,calendar,a.calendar_sha256,a.workers,a.retries,a.audit_only)
-    raise SystemExit(2 if report['status']=='BLOCKED' else 0)
+    raise SystemExit(2 if report['incomplete_days'] else 0)
 
 if __name__=='__main__':main()

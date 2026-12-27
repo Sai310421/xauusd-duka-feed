@@ -1,6 +1,6 @@
 import json,lzma,tempfile,unittest
 from pathlib import Path
-from raw90_repair import REC,build_day,load_calendar,sha
+from raw90_repair import REC,build_day,load_calendar,sha,run
 
 RAW=lzma.compress(REC.pack(100,3300120,3300000,1.0,2.0)+REC.pack(200,3300120,3300000,1.0,2.0))
 
@@ -31,6 +31,13 @@ class RepairTests(unittest.TestCase):
             p=Path(tmp)/'calendar.json';raw=json.dumps({'symbol':'XAUUSD','source_reference':'fixture ONLY','days':{'2026-09-01':[0],'2026-09-03':[0]}}).encode();p.write_bytes(raw)
             with self.assertRaisesRegex(ValueError,'digest_mismatch'):load_calendar(p,'wrong',min_days=1)
             with self.assertRaisesRegex(ValueError,'coverage_incomplete'):load_calendar(p,sha(raw),min_days=1)
+    def test_candidate_cannot_emit_certification_eligible_receipt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            build_day(root,'2026-09-01',[0],fetcher=lambda _:RAW)
+            c={'symbol':'XAUUSD','source_reference':'fixture ONLY','status':'RETRIEVAL_CANDIDATE_NOT_CERTIFIED','days':{'2026-09-01':[0]}}
+            r=run(root,c,'fixture-pin',workers=1,audit_only=True)
+            self.assertEqual(r['status'],'CANDIDATE_ACQUIRED_NOT_CERTIFIED')
     def test_scheduled_closed_day_requires_no_network(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(build_day(tmp,'2026-09-01',[],fetcher=lambda _:self.fail('unexpected request'))['status'],'SCHEDULED_CLOSED')
