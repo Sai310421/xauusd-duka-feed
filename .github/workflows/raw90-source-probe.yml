@@ -1,0 +1,22 @@
+name: Raw90 Direct Source Probe (4 hours only)
+on:
+  push:
+    branches: ['fix/raw90-hour-integrity-20261227']
+    paths: ['scripts/raw90_probe.py','.github/workflows/raw90-source-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python scripts/raw90_probe.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raw90-source-probe-${{ github.run_id }}
+          path: probe/
+          retention-days: 30
