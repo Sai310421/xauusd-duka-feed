@@ -9,15 +9,15 @@ def classify(exc):
     if isinstance(exc,urllib.error.URLError):
         return {"kind":"URLError","reason_type":type(exc.reason).__name__,"reason":str(exc.reason)[:200]}
     return {"kind":type(exc).__name__,"reason":str(exc)[:200]}
-def run(targets,root,opener=urllib.request.urlopen,pause=time.sleep):
-    root=Path(root);results=[];stop=None
+def run(targets,root,opener=urllib.request.urlopen,pause=time.sleep,*,timeout=25,max_consecutive_failures=None):
+    root=Path(root);results=[];stop=None;consecutive=0
     for t in targets:
         if stop:break
         d=dt.date.fromisoformat(t["day"]);h=t["hour"];url=f"{HOST}/XAUUSD/{d.year}/{d.month-1:02d}/{d.day:02d}/{h:02d}h_ticks.bi5"
         row={**t,"url":url};start=time.monotonic()
         try:
             req=urllib.request.Request(url,headers={"User-Agent":"quantis-raw90-diagnostic/1"})
-            with opener(req,timeout=25) as response:
+            with opener(req,timeout=timeout) as response:
                 row["http_status"]=response.status
                 raw=response.read()
             n=sum(1 for _ in decode(raw))
@@ -30,6 +30,8 @@ def run(targets,root,opener=urllib.request.urlopen,pause=time.sleep):
             # Respect access denial/rate limit; don't use proxy/identity changes.
             if error.get("status") in (401,403,429) or error.get("retry_after"):
                 stop="SOURCE_BACKOFF_OR_ACCESS_DENIED"
+        consecutive=0 if row["status"]=="RECOVERED" else consecutive+1
+        if not stop and max_consecutive_failures is not None and consecutive>=max_consecutive_failures:stop="CONSECUTIVE_FAILURE_LIMIT"
         row["elapsed_seconds"]=round(time.monotonic()-start,3)
         results.append(row)
         print("DIAGNOSTIC_HEARTBEAT "+json.dumps(row,sort_keys=True),flush=True)

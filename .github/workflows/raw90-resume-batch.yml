@@ -1,0 +1,32 @@
+name: Raw90 Missing Hours Sequential Batch (60 max, CANDIDATE)
+on:
+  push:
+    branches: ['fix/raw90-hour-integrity-20261227']
+    paths: ['.github/workflows/raw90-resume-batch.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  batch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m unittest discover -s scripts -p 'test_raw90*.py' -v
+      - name: Restore pinned inventory and diagnostic
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 2 --max-time 90 -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/18001445052/zip" -o inventory.zip
+          curl -fsSL --retry 2 --max-time 90 -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/18001420349/zip" -o diagnostic.zip
+      - name: One worker, no retry, stop on access denial or three consecutive failures
+        run: python scripts/raw90_resume_batch.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raw90-missing-batch-${{ github.run_id }}
+          path: batch/
+          retention-days: 90
