@@ -1,0 +1,43 @@
+name: Raw90 Restore Prior Artifact Checkpoint (NO MARKET ACQUISITION)
+on:
+  push:
+    branches: ['fix/raw90-hour-integrity-20261227']
+    paths: ['.github/workflows/raw90-restore-checkpoint.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m unittest discover -s scripts -p 'test_raw90*.py' -v
+      - name: Download pinned prior ZIPs using same-repository Actions API
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p zips
+          ids=(17961986400 17961339412 17962249962 17963092165 17964710250)
+          for i in "${!ids[@]}"; do
+            curl --fail --silent --show-error --location --retry 2 --max-time 90 \
+              -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ids[$i]}/zip" -o "zips/$i.zip"
+          done
+      - name: Restore and verify original raw hours, build exact missing queue
+        run: |
+          python scripts/raw90_resume_inventory.py --zips zips --restore restored --out resume_inventory.json
+          python - <<'PY'
+          import json
+          r=json.load(open("resume_inventory.json"))
+          assert (len(r["verified"]),len(r["missing"]),r["verified_ticks"])==(775,1295,13554819)
+          print("RESUME_CHECKPOINT_VERIFIED_NOT_CERTIFIED",len(r["verified"]),r["verified_ticks"],flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raw90-resume-inventory-${{ github.run_id }}
+          path: resume_inventory.json
+          retention-days: 90
