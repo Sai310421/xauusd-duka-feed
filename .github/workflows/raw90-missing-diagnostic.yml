@@ -1,0 +1,22 @@
+name: Raw90 Missing Hour Failure Diagnosis (12 max)
+on:
+  push:
+    branches: ['fix/raw90-hour-integrity-20261227']
+    paths: ['.github/workflows/raw90-missing-diagnostic.yml']
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python scripts/raw90_diagnostic.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raw90-missing-diagnostic-${{ github.run_id }}
+          path: diagnostic/
+          retention-days: 30

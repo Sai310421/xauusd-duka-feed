@@ -1,0 +1,74 @@
+[
+  {
+    "day": "2026-08-20",
+    "hour": 22,
+    "previous_error": "HTTPError",
+    "shard": 0
+  },
+  {
+    "day": "2026-09-14",
+    "hour": 0,
+    "previous_error": "HTTPError",
+    "shard": 1
+  },
+  {
+    "day": "2026-10-09",
+    "hour": 0,
+    "previous_error": "HTTPError",
+    "shard": 2
+  },
+  {
+    "day": "2026-11-04",
+    "hour": 0,
+    "previous_error": "HTTPError",
+    "shard": 3
+  },
+  {
+    "day": "2026-08-26",
+    "hour": 22,
+    "previous_error": "URLError",
+    "shard": 0
+  },
+  {
+    "day": "2026-09-14",
+    "hour": 20,
+    "previous_error": "URLError",
+    "shard": 1
+  },
+  {
+    "day": "2026-10-09",
+    "hour": 10,
+    "previous_error": "URLError",
+    "shard": 2
+  },
+  {
+    "day": "2026-08-21",
+    "hour": 9,
+    "previous_error": "TimeoutError",
+    "shard": 0
+  },
+  {
+    "day": "2026-09-15",
+    "hour": 1,
+    "previous_error": "TimeoutError",
+    "shard": 1
+  },
+  {
+    "day": "2026-10-09",
+    "hour": 4,
+    "previous_error": "TimeoutError",
+    "shard": 2
+  },
+  {
+    "day": "2026-11-30",
+    "hour": 0,
+    "previous_error": "URLError",
+    "shard": 4
+  },
+  {
+    "day": "2026-11-30",
+    "hour": 10,
+    "previous_error": "HTTPError",
+    "shard": 4
+  }
+]
