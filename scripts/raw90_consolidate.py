@@ -7,10 +7,11 @@ a provider returns an error or the session is presumed closed.
 from __future__ import annotations
 import argparse
 import json
+import re
 import zipfile
 from collections import Counter
 from pathlib import Path
-from raw90_repair import sha, decode, atomic
+from raw90_repair import sha, decode, atomic, source_hour_url
 from raw90_resume_inventory import inventory
 
 SOURCES = (
@@ -19,8 +20,10 @@ SOURCES = (
 
 
 def _verify_archive(path, pin):
+    if not isinstance(pin,str) or re.fullmatch(r"[0-9a-f]{64}",pin) is None:
+        raise ValueError("independent_overlay_pin_required:" + Path(path).name)
     data = Path(path).read_bytes()
-    if pin and sha(data) != pin:
+    if sha(data) != pin:
         raise ValueError("archive_sha256_mismatch:" + Path(path).name)
     return zipfile.ZipFile(path)
 
@@ -30,7 +33,7 @@ def _key(x):
 
 
 def _row(raw, row, source):
-    actual = {"url": row["url"], "sha256": sha(raw), "ticks": sum(1 for _ in decode(raw))}
+    actual = {"url": source_hour_url(row["day"],row["hour"]), "sha256": sha(raw), "ticks": sum(1 for _ in decode(raw))}
     for field, value in actual.items():
         if row.get(field) != value:
             raise ValueError("hour_receipt_mismatch:" + source + ":" + field)
@@ -38,6 +41,13 @@ def _row(raw, row, source):
 
 
 def consolidate(zip_root, calendar_root, overlays, restore, report, expected_overlay_pins=None):
+    # Validate every overlay pin before modifying the restored checkpoint.
+    labels=[label for label,_ in overlays]
+    if len(set(labels))!=len(labels) or set(labels)!=set(expected_overlay_pins or {}):
+        raise ValueError("independent_overlay_pin_inventory_required")
+    for label, archive in overlays:
+        with _verify_archive(archive,expected_overlay_pins[label]):
+            pass
     restore = Path(restore)
     inv = inventory(zip_root, calendar_root, restore=restore)
     verified = {_key(x): {"url": x["url"], "sha256": x["sha256"], "ticks": x["ticks"], "source": "candidate"} for x in inv["verified"]}
@@ -130,7 +140,7 @@ def main():
     ap.add_argument("--diagnostic", default="diagnostic.zip")
     ap.add_argument("--batch", default="batch.zip")
     ap.add_argument("--diagnostic-sha256", default=SOURCES[0][2])
-    ap.add_argument("--batch-sha256", default="")
+    ap.add_argument("--batch-sha256", required=True)
     args = ap.parse_args()
     overlays = [("diagnostic", args.diagnostic), ("batch", args.batch)]
     pins = {"diagnostic": args.diagnostic_sha256}

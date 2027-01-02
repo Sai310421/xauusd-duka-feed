@@ -1,7 +1,7 @@
 """Audit previous candidate ZIPs and write a deterministic missing-hour inventory."""
 import argparse,json,zipfile
 from pathlib import Path
-from raw90_repair import sha,decode,atomic
+from raw90_repair import sha,decode,atomic,source_hour_url
 PINS=["a95a2a33c1038e5f39b12d4de4255a618906cdc699f124b85afa148cac71a2eb","cfad07c4cbe75b15033735c54d6c2e80b6f4136e2a1f507b983cbe076fa0db24","0a3bd708d43911c6c9282c600eaccb3a3d0b3f0be77799152188bb13d4ab1cc2","190a3cb3797422fdc8ad37246a9dd55c86a62df47d4477f7e5fb0a3059143ffa","cf8f90f8174b859e8c9d1121ef83dc67e19d76166ce8cc16898e04b0ec5f7dff"]
 def inventory(zip_root,calendar_root,restore=None):
     seen=set();verified=[];missing=[];total=0
@@ -25,6 +25,7 @@ def inventory(zip_root,calendar_root,restore=None):
                         v=receipts[str(h)]
                         base=f"hourly/{day}/{h:02d}"
                         data=z.read(base+".bi5");record=json.loads(z.read(base+".json"))
+                        if v.get("url")!=source_hour_url(day,h):raise ValueError("prior_raw_hour_url_mismatch")
                         if v!=record or v["sha256"]!=sha(data) or v["ticks"]!=sum(1 for _ in decode(data)):raise ValueError("prior_raw_hour_mismatch")
                         if restore is not None:
                             dst=Path(restore)/base

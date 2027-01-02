@@ -2,7 +2,7 @@ name: Raw90 Hour Repair Regression (NO MARKET ACQUISITION)
 on:
   push:
     branches: ['fix/raw90-hour-integrity-20261227']
-    paths: ['scripts/raw90_repair.py','scripts/test_raw90_repair.py','scripts/raw90_diagnostic.py','scripts/test_raw90_diagnostic.py','scripts/raw90_resume_inventory.py','scripts/test_raw90_resume_inventory.py','.github/workflows/raw90-hour-repair-test.yml']
+    paths: ['scripts/raw90_consolidate.py','scripts/test_raw90_consolidate.py','scripts/raw90_repair.py','scripts/test_raw90_repair.py','scripts/raw90_diagnostic.py','scripts/test_raw90_diagnostic.py','scripts/raw90_resume_inventory.py','scripts/test_raw90_resume_inventory.py','.github/workflows/raw90-hour-repair-test.yml']
   workflow_dispatch:
 permissions:
   contents: read

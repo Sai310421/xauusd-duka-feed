@@ -51,11 +51,15 @@ def fetch(url):
         return response.read()
 
 
-def acquire_hour(root,day,hour,*,retries=3,fetcher=fetch,audit_only=False):
+def source_hour_url(day,hour):
     date=dt.date.fromisoformat(day)
+    if type(hour) is not int or not 0<=hour<24:raise ValueError("invalid_source_hour")
+    return f'{HOST}/XAUUSD/{date.year}/{date.month-1:02d}/{date.day:02d}/{hour:02d}h_ticks.bi5'
+
+def acquire_hour(root,day,hour,*,retries=3,fetcher=fetch,audit_only=False):
     path=Path(root)/'hourly'/day/f'{hour:02d}.bi5'
     receipt=path.with_suffix('.json')
-    url=f'{HOST}/XAUUSD/{date.year}/{date.month-1:02d}/{date.day:02d}/{hour:02d}h_ticks.bi5'
+    url=source_hour_url(day,hour)
     try:
         data=path.read_bytes();r=json.loads(receipt.read_text());n=sum(1 for _ in decode(data))
         if r=={'url':url,'sha256':sha(data),'ticks':n}:return r
