@@ -1,0 +1,39 @@
+name: Raw90 next bounded candidate hours (NOT CERTIFIED)
+on:
+  push:
+    branches: ['fix/raw90-hour-integrity-20261227']
+    paths: ['.github/workflows/raw90-next-candidate.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m unittest discover -s scripts -p 'test_raw90*.py' -v
+      - name: Restore prior independently pinned checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          download() {
+            curl --fail --silent --show-error --location --retry 1 --max-time 90 \
+              -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/$1/zip" -o "$2"
+          }
+          download 18436807669 consolidation.zip
+          download 18001420349 diagnostic.zip
+          download 18001042965 batch.zip
+      - name: Acquire at most twelve new candidate original hours, no retry
+        run: python -u scripts/raw90_candidate_next.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raw90-next-candidate-${{ github.run_id }}
+          path: next_batch/
+          if-no-files-found: warn
+          retention-days: 90
