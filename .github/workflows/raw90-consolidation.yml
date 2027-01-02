@@ -33,12 +33,16 @@ jobs:
           done
           download 18001420349 diagnostic.zip
           download 18001042965 batch.zip
+          download 18436613017 next.zip
       - name: Verify source hour identity and consolidate previous recoveries
         run: |
-          python scripts/raw90_consolidate.py \
-            --diagnostic-sha256 4a5afdc200be45aa43dcc8b1e5394476e286a8562e9e67727d7677e1073c6d0c \
-            --batch-sha256 05e4cc45f646a3c01eeba31444ce5c0214e0a8edb3769b013a2d0eb4b296ba8c
-          python - <<'PY'
+          PYTHONPATH=scripts python - <<'PY'
+          from raw90_consolidate import consolidate
+          consolidate("zips","calendars",[("diagnostic","diagnostic.zip"),("batch","batch.zip"),("next","next.zip")],
+                      "restored_raw","consolidation/aggregate.json",{
+                          "diagnostic":"4a5afdc200be45aa43dcc8b1e5394476e286a8562e9e67727d7677e1073c6d0c",
+                          "batch":"05e4cc45f646a3c01eeba31444ce5c0214e0a8edb3769b013a2d0eb4b296ba8c",
+                          "next":"28fb41601e62e52af26d76f67647a38f94c677c3f673eb740eaab8d6bfde3ac9"})
           import json
           r=json.load(open("consolidation/aggregate.json"))
           assert r["certified"] is False and r["production_fidelity_approved"] is False
