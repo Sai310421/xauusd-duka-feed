@@ -1,0 +1,54 @@
+name: Raw90 pinned checkpoint consolidation (NO MARKET ACQUISITION)
+on:
+  push:
+    branches: ['fix/raw90-hour-integrity-20261227']
+    paths: ['.github/workflows/raw90-consolidation.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  consolidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m unittest discover -s scripts -p 'test_raw90*.py' -v
+      - name: Restore existing immutable archives (no source requests)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p zips
+          ids=(17961986400 17961339412 17962249962 17963092165 17964710250)
+          download() {
+            curl --fail --silent --show-error --location --retry 1 --max-time 90 \
+              -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/artifacts/$1/zip" -o "$2"
+          }
+          for i in "${!ids[@]}"; do
+            download "${ids[$i]}" "zips/$i.zip"
+          done
+          download 18001420349 diagnostic.zip
+          download 18001042965 batch.zip
+      - name: Verify source hour identity and consolidate previous recoveries
+        run: |
+          python scripts/raw90_consolidate.py \
+            --diagnostic-sha256 4a5afdc200be45aa43dcc8b1e5394476e286a8562e9e67727d7677e1073c6d0c \
+            --batch-sha256 05e4cc45f646a3c01eeba31444ce5c0214e0a8edb3769b013a2d0eb4b296ba8c
+          python - <<'PY'
+          import json
+          r=json.load(open("consolidation/aggregate.json"))
+          assert r["certified"] is False and r["production_fidelity_approved"] is False
+          assert r["verified_hours"]+r["missing_hours"]==r["expected_candidate_hours"]
+          print("CHECKPOINT_CONSOLIDATED_NOT_CERTIFIED",r["verified_hours"],r["missing_hours"],r["verified_ticks"],flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raw90-consolidation-${{ github.run_id }}
+          path: consolidation/
+          if-no-files-found: warn
+          retention-days: 90
